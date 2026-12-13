@@ -4350,9 +4350,9 @@ public class PersistentTopicsBase extends AdminResource {
                                                 .attr("topic", topicNamePartition)
                                                 .exception(throwable)
                                                 .log("Failed to terminate topic");
-                                        asyncResponse.resume(new RestException(throwable));
+                                    } else if (messageId != null) {
+                                        messageIds.put(finalI, messageId);
                                     }
-                                    messageIds.put(finalI, messageId);
                                 }));
                     } catch (Exception e) {
                         log.error()
@@ -4364,10 +4364,16 @@ public class PersistentTopicsBase extends AdminResource {
                 }
                 FutureUtil.waitForAll(futures).handle((result, exception) -> {
                     if (exception != null) {
-                        Throwable t = exception.getCause();
+                        Throwable t = exception.getCause() != null ? exception.getCause() : exception;
                         if (t instanceof NotFoundException) {
                             asyncResponse.resume(new RestException(Status.NOT_FOUND,
                                     getTopicNotFoundErrorMessage(topicName.toString())));
+                        } else if (t instanceof PulsarAdminException) {
+                            log.error()
+                                    .attr("topic", topicName)
+                                    .exception(t)
+                                    .log("Failed to terminate topic");
+                            asyncResponse.resume(new RestException((PulsarAdminException) t));
                         } else {
                             log.error()
                                     .attr("topic", topicName)
@@ -4375,8 +4381,9 @@ public class PersistentTopicsBase extends AdminResource {
                                     .log("Failed to terminate topic");
                             asyncResponse.resume(new RestException(t));
                         }
+                    } else {
+                        asyncResponse.resume(messageIds);
                     }
-                    asyncResponse.resume(messageIds);
                     return null;
                 });
             }
