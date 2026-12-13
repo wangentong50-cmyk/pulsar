@@ -216,6 +216,8 @@ public class TopicsBase extends PersistentTopicsBase {
                         ((LongSchemaVersion) schemaVersion).getVersion())).build());
                 return null;
             });
+        } catch (RestException e) {
+            asyncResponse.resume(e);
         } catch (Exception e) {
                 log.debug()
                         .attr("topic", topicName)
@@ -266,6 +268,8 @@ public class TopicsBase extends PersistentTopicsBase {
                         ((LongSchemaVersion) schemaVersion).getVersion())).build());
                 return null;
             });
+        } catch (RestException e) {
+            asyncResponse.resume(e);
         } catch (Exception e) {
                 log.debug()
                         .attr("topic", topicName)
@@ -627,7 +631,12 @@ public class TopicsBase extends PersistentTopicsBase {
                 }
             }
             if (null != message.getEventTime() && !message.getEventTime().isEmpty()) {
-                messageMetadata.setEventTime(Long.parseLong(message.getEventTime()));
+                try {
+                    messageMetadata.setEventTime(Long.parseLong(message.getEventTime()));
+                } catch (NumberFormatException e) {
+                    throw new RestException(Status.BAD_REQUEST,
+                            "Invalid eventTime: " + message.getEventTime());
+                }
             }
             if (message.isDisableReplication()) {
                 messageMetadata.clearReplicateTo();
